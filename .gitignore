@@ -1,4 +1,3 @@
-
 # Python cache files
 __pycache__/
 *.py[cod]
@@ -15,3 +14,6 @@ htmlcov/
 
 # IDE settings
 .idea/
+
+# Official MESS 2024 benchmark files (kept locally, not committed)
+instances/mess2024_benchmarks/
