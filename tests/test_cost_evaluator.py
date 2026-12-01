@@ -70,6 +70,48 @@ class TestCostEvaluator(unittest.TestCase):
             32
         )
 
+    def test_last_trigger_in_route_order_wins(self):
+        relations = [
+            TriggerRelation(0, 0, 2, 12),
+            TriggerRelation(1, 1, 2, 7)
+        ]
+
+        graph = Graph(
+            num_nodes=3,
+            arcs=self.arcs,
+            relations=relations
+        )
+
+        # Trigger 1 is traversed first.
+        # Trigger 0 is traversed second.
+        # Therefore, the target cost must become 12.
+        self.assertEqual(
+            evaluate_route_cost(graph, [1, 0, 2]),
+            37
+        )
+
+    def test_decimal_costs(self):
+        arcs = [
+            Arc(0, 0, 1, 1.5),
+            Arc(1, 1, 2, 2.25),
+            Arc(2, 2, 0, 3.75)
+        ]
+
+        relations = [
+            TriggerRelation(0, 0, 1, 0.5)
+        ]
+
+        graph = Graph(
+            num_nodes=3,
+            arcs=arcs,
+            relations=relations
+        )
+
+        self.assertAlmostEqual(
+            evaluate_route_cost(graph, [0, 1, 2]),
+            5.75
+        )
+
     def test_nonexistent_arc(self):
         with self.assertRaises(ValueError):
             evaluate_route_cost(self.graph, [0, 5, 2])
