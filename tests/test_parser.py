@@ -18,6 +18,14 @@ class TestParser(unittest.TestCase):
             "0 1 5\n"
         )
 
+        self.official_instance_content = (
+            "3 3 1\n"
+            "0 0 1 10\n"
+            "1 1 2 15\n"
+            "2 2 0 20\n"
+            "42 0 1 1 1 2 5\n"
+        )
+
     def create_temp_file(self, content):
         temp_file = tempfile.NamedTemporaryFile(
             mode="w",
@@ -29,12 +37,17 @@ class TestParser(unittest.TestCase):
         temp_file.write(content)
         temp_file.close()
 
-        self.addCleanup(Path(temp_file.name).unlink, missing_ok=True)
+        self.addCleanup(
+            Path(temp_file.name).unlink,
+            missing_ok=True
+        )
 
         return temp_file.name
 
     def test_parse_valid_instance(self):
-        file_path = self.create_temp_file(self.instance_content)
+        file_path = self.create_temp_file(
+            self.instance_content
+        )
 
         graph = parse_instance(file_path)
 
@@ -44,7 +57,9 @@ class TestParser(unittest.TestCase):
         self.assertEqual(len(graph.relations), 1)
 
     def test_parse_arc_data(self):
-        file_path = self.create_temp_file(self.instance_content)
+        file_path = self.create_temp_file(
+            self.instance_content
+        )
 
         graph = parse_instance(file_path)
 
@@ -54,7 +69,9 @@ class TestParser(unittest.TestCase):
         )
 
     def test_parse_trigger_relation(self):
-        file_path = self.create_temp_file(self.instance_content)
+        file_path = self.create_temp_file(
+            self.instance_content
+        )
 
         graph = parse_instance(file_path)
 
@@ -68,6 +85,60 @@ class TestParser(unittest.TestCase):
             )
         )
 
+    def test_parse_official_relation_format(self):
+        file_path = self.create_temp_file(
+            self.official_instance_content
+        )
+
+        graph = parse_instance(file_path)
+
+        relation = graph.relations[0]
+
+        self.assertEqual(relation.id, 42)
+        self.assertEqual(relation.trigger_arc_id, 0)
+        self.assertEqual(relation.target_arc_id, 1)
+        self.assertEqual(relation.new_cost, 5.0)
+
+        self.assertEqual(relation.trigger_from, 0)
+        self.assertEqual(relation.trigger_to, 1)
+        self.assertEqual(relation.target_from, 1)
+        self.assertEqual(relation.target_to, 2)
+
+    def test_official_format_trigger_is_identified_by_endpoints(self):
+        file_path = self.create_temp_file(
+            self.official_instance_content
+        )
+
+        graph = parse_instance(file_path)
+
+        relation = graph.relations[0]
+
+        self.assertEqual(
+            graph.arcs[relation.trigger_arc_id].tail,
+            relation.trigger_from
+        )
+
+        self.assertEqual(
+            graph.arcs[relation.trigger_arc_id].head,
+            relation.trigger_to
+        )
+
+    def test_official_format_rejects_missing_trigger(self):
+        invalid_content = (
+            "3 3 1\n"
+            "0 0 1 10\n"
+            "1 1 2 15\n"
+            "2 2 0 20\n"
+            "42 2 1 1 1 2 5\n"
+        )
+
+        file_path = self.create_temp_file(
+            invalid_content
+        )
+
+        with self.assertRaises(ValueError):
+            parse_instance(file_path)
+
     def test_empty_file(self):
         file_path = self.create_temp_file("")
 
@@ -75,7 +146,9 @@ class TestParser(unittest.TestCase):
             parse_instance(file_path)
 
     def test_invalid_header(self):
-        file_path = self.create_temp_file("invalid header\n")
+        file_path = self.create_temp_file(
+            "invalid header\n"
+        )
 
         with self.assertRaises(ValueError):
             parse_instance(file_path)
