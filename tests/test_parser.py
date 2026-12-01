@@ -10,6 +10,7 @@ from src.graph import Arc, TriggerRelation, Graph
 class TestParser(unittest.TestCase):
 
     def setUp(self):
+        # Simplified legacy format: 3 fields.
         self.instance_content = (
             "3 3 1\n"
             "0 0 1 10\n"
@@ -18,12 +19,22 @@ class TestParser(unittest.TestCase):
             "0 1 5\n"
         )
 
-        self.official_instance_content = (
+        # Previous transitional format: 7 fields.
+        self.transitional_instance_content = (
             "3 3 1\n"
             "0 0 1 10\n"
             "1 1 2 15\n"
             "2 2 0 20\n"
             "42 0 1 1 1 2 5\n"
+        )
+
+        # Official MESS 2024 format: 8 fields.
+        self.official_instance_content = (
+            "3 3 1\n"
+            "0 0 1 10\n"
+            "1 1 2 15\n"
+            "2 2 0 20\n"
+            "42 0 0 1 1 1 2 5\n"
         )
 
     def create_temp_file(self, content):
@@ -68,7 +79,7 @@ class TestParser(unittest.TestCase):
             Arc(id=0, tail=0, head=1, cost=10.0)
         )
 
-    def test_parse_trigger_relation(self):
+    def test_parse_trigger_relation_legacy_format(self):
         file_path = self.create_temp_file(
             self.instance_content
         )
@@ -85,7 +96,26 @@ class TestParser(unittest.TestCase):
             )
         )
 
-    def test_parse_official_relation_format(self):
+    def test_parse_transitional_relation_format(self):
+        file_path = self.create_temp_file(
+            self.transitional_instance_content
+        )
+
+        graph = parse_instance(file_path)
+
+        relation = graph.relations[0]
+
+        self.assertEqual(relation.id, 42)
+        self.assertEqual(relation.trigger_arc_id, 0)
+        self.assertEqual(relation.target_arc_id, 1)
+        self.assertEqual(relation.new_cost, 5.0)
+
+        self.assertEqual(relation.trigger_from, 0)
+        self.assertEqual(relation.trigger_to, 1)
+        self.assertEqual(relation.target_from, 1)
+        self.assertEqual(relation.target_to, 2)
+
+    def test_parse_official_eight_field_format(self):
         file_path = self.create_temp_file(
             self.official_instance_content
         )
@@ -104,24 +134,26 @@ class TestParser(unittest.TestCase):
         self.assertEqual(relation.target_from, 1)
         self.assertEqual(relation.target_to, 2)
 
-    def test_official_format_trigger_is_identified_by_endpoints(self):
-        file_path = self.create_temp_file(
-            self.official_instance_content
+    def test_official_format_uses_explicit_trigger_arc_id(self):
+        # Two arcs have the same endpoints.
+        # The official format identifies the trigger by its ID.
+        content = (
+            "3 4 1\n"
+            "0 0 1 10\n"
+            "1 0 1 12\n"
+            "2 1 2 15\n"
+            "3 2 0 20\n"
+            "7 1 0 1 2 1 2 5\n"
         )
+
+        file_path = self.create_temp_file(content)
 
         graph = parse_instance(file_path)
 
         relation = graph.relations[0]
 
-        self.assertEqual(
-            graph.arcs[relation.trigger_arc_id].tail,
-            relation.trigger_from
-        )
-
-        self.assertEqual(
-            graph.arcs[relation.trigger_arc_id].head,
-            relation.trigger_to
-        )
+        self.assertEqual(relation.trigger_arc_id, 1)
+        self.assertEqual(relation.target_arc_id, 2)
 
     def test_official_format_rejects_missing_trigger(self):
         invalid_content = (
@@ -129,7 +161,23 @@ class TestParser(unittest.TestCase):
             "0 0 1 10\n"
             "1 1 2 15\n"
             "2 2 0 20\n"
-            "42 2 1 1 1 2 5\n"
+            "42 99 0 1 1 1 2 5\n"
+        )
+
+        file_path = self.create_temp_file(
+            invalid_content
+        )
+
+        with self.assertRaises(ValueError):
+            parse_instance(file_path)
+
+    def test_official_format_rejects_missing_target(self):
+        invalid_content = (
+            "3 3 1\n"
+            "0 0 1 10\n"
+            "1 1 2 15\n"
+            "2 2 0 20\n"
+            "42 0 0 1 99 1 2 5\n"
         )
 
         file_path = self.create_temp_file(

@@ -8,9 +8,10 @@ def parse_instance(file_path: str) -> Graph:
     """
     Reads a Trigger Arc TSP instance.
 
-    Supports:
-    - Simplified relations with 3 fields.
-    - Official MESS 2024 relations with 7 fields.
+    Supported relation formats:
+    - 3 fields: simplified legacy format.
+    - 7 fields: previous transitional format.
+    - 8 fields: official MESS 2024 format.
     """
 
     path = Path(file_path)
@@ -41,8 +42,8 @@ def parse_instance(file_path: str) -> Graph:
             int, header
         )
 
-    except ValueError:
-        raise ValueError("Invalid instance header.")
+    except ValueError as error:
+        raise ValueError("Invalid instance header.") from error
 
     if num_nodes <= 0 or num_arcs < 0 or num_relations < 0:
         raise ValueError("Invalid instance dimensions.")
@@ -55,7 +56,7 @@ def parse_instance(file_path: str) -> Graph:
             f"but found {len(lines)}."
         )
 
-    # Read arc definitions.
+    # Read arcs.
     arcs = []
 
     for i in range(1, 1 + num_arcs):
@@ -63,7 +64,7 @@ def parse_instance(file_path: str) -> Graph:
             values = lines[i].split()
 
             if len(values) != 4:
-                raise ValueError
+                raise ValueError("An arc must contain 4 fields.")
 
             arc_id, tail, head, cost = values
 
@@ -76,38 +77,30 @@ def parse_instance(file_path: str) -> Graph:
                 )
             )
 
-        except ValueError:
+        except ValueError as error:
             raise ValueError(
-                f"Invalid arc data on line {i + 1}."
-            )
+                f"Invalid arc data on line {i + 1}: {error}"
+            ) from error
 
-    # Index arcs by their endpoints.
+    arcs_by_id = {arc.id: arc for arc in arcs}
+
     arcs_by_endpoints = {}
 
     for arc in arcs:
         endpoints = (arc.tail, arc.head)
-
-        arcs_by_endpoints.setdefault(
-            endpoints, []
-        ).append(arc)
-
-    arcs_by_id = {
-        arc.id: arc
-        for arc in arcs
-    }
+        arcs_by_endpoints.setdefault(endpoints, []).append(arc)
 
     # Read trigger-target relationships.
     relations = []
 
     for i in range(1 + num_arcs, expected_lines):
-
         line_number = i + 1
 
         try:
             values = lines[i].split()
 
             if len(values) == 3:
-                # Simplified format:
+                # Simplified legacy format:
                 # trigger_arc_id target_arc_id new_cost
 
                 trigger_id, target_id, new_cost = values
@@ -120,7 +113,7 @@ def parse_instance(file_path: str) -> Graph:
                 )
 
             elif len(values) == 7:
-                # Official MESS 2024 format:
+                # Previous transitional format:
                 # relation_id trigger_from trigger_to
                 # target_arc_id target_from target_to new_cost
 
@@ -142,27 +135,67 @@ def parse_instance(file_path: str) -> Graph:
                 target_to = int(target_to)
                 new_cost = float(new_cost)
 
-                # Find the trigger arc using its endpoints.
-                trigger_candidates = arcs_by_endpoints.get(
+                candidates = arcs_by_endpoints.get(
                     (trigger_from, trigger_to), []
                 )
 
-                if not trigger_candidates:
+                if not candidates:
                     raise ValueError(
                         f"No trigger arc found from "
                         f"{trigger_from} to {trigger_to}."
                     )
 
-                if len(trigger_candidates) > 1:
+                if len(candidates) > 1:
                     raise ValueError(
                         f"Ambiguous trigger arc from "
-                        f"{trigger_from} to {trigger_to}: "
-                        f"multiple arcs have these endpoints."
+                        f"{trigger_from} to {trigger_to}."
                     )
 
-                trigger_id = trigger_candidates[0].id
+                trigger_id = candidates[0].id
 
-                # Check that the target arc exists.
+                relation = TriggerRelation(
+                    id=relation_id,
+                    trigger_arc_id=trigger_id,
+                    target_arc_id=target_id,
+                    new_cost=new_cost,
+                    trigger_from=trigger_from,
+                    trigger_to=trigger_to,
+                    target_from=target_from,
+                    target_to=target_to
+                )
+
+            elif len(values) == 8:
+                # Official MESS 2024 format:
+                # relation_id
+                # trigger_arc_id trigger_from trigger_to
+                # target_arc_id target_from target_to
+                # new_cost
+
+                (
+                    relation_id,
+                    trigger_id,
+                    trigger_from,
+                    trigger_to,
+                    target_id,
+                    target_from,
+                    target_to,
+                    new_cost
+                ) = values
+
+                relation_id = int(relation_id)
+                trigger_id = int(trigger_id)
+                trigger_from = int(trigger_from)
+                trigger_to = int(trigger_to)
+                target_id = int(target_id)
+                target_from = int(target_from)
+                target_to = int(target_to)
+                new_cost = float(new_cost)
+
+                if trigger_id not in arcs_by_id:
+                    raise ValueError(
+                        f"Trigger arc {trigger_id} does not exist."
+                    )
+
                 if target_id not in arcs_by_id:
                     raise ValueError(
                         f"Target arc {target_id} does not exist."
@@ -181,8 +214,7 @@ def parse_instance(file_path: str) -> Graph:
 
             else:
                 raise ValueError(
-                    "A relation must contain either "
-                    "3 or 7 fields."
+                    "A relation must contain 3, 7, or 8 fields."
                 )
 
             relations.append(relation)
