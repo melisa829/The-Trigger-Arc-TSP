@@ -18,14 +18,6 @@ def greedy_algorithm(graph: Graph) -> tuple[list[int], float]:
     node exactly once.
     """
 
-    # Group relations by their trigger arc.
-    relations_by_trigger = {}
-
-    for relation in graph.relations:
-        relations_by_trigger.setdefault(
-            relation.trigger_arc_id, []
-        ).append(relation)
-
     def search(
         current_node: int,
         visited_nodes: set[int],
@@ -39,9 +31,8 @@ def greedy_algorithm(graph: Graph) -> tuple[list[int], float]:
         if len(visited_nodes) == graph.num_nodes:
 
             return_candidates = [
-                arc for arc in graph.arcs
-                if arc.tail == current_node
-                and arc.head == graph.depot
+                arc for arc in graph.outgoing_arcs[current_node]
+                if arc.head == graph.depot
                 and arc.id not in traversed_arcs
             ]
 
@@ -58,9 +49,8 @@ def greedy_algorithm(graph: Graph) -> tuple[list[int], float]:
 
         # Find outgoing arcs leading to unvisited nodes.
         candidates = [
-            arc for arc in graph.arcs
-            if arc.tail == current_node
-            and arc.head not in visited_nodes
+            arc for arc in graph.outgoing_arcs[current_node]
+            if arc.head not in visited_nodes
             and arc.id not in traversed_arcs
         ]
 
@@ -86,18 +76,27 @@ def greedy_algorithm(graph: Graph) -> tuple[list[int], float]:
 
             new_pending_costs = pending_costs.copy()
 
-            # Apply trigger effects to targets that have
-            # not yet been traversed.
-            for relation in relations_by_trigger.get(
-                selected_arc.id, []
-            ):
+            # Process trigger relations in their original order.
+            relation_index = graph.relation_heads.get(
+                selected_arc.id, -1
+            )
+
+            while relation_index != -1:
+
+                relation = graph.relations[relation_index]
 
                 target_id = relation.target_arc_id
 
+                # Apply the new cost only if the target
+                # has not already been traversed.
                 if target_id not in new_traversed_arcs:
                     new_pending_costs[target_id] = (
                         relation.new_cost
                     )
+
+                relation_index = graph.relation_next[
+                    relation_index
+                ]
 
             # Recursively try to complete the route.
             result = search(
