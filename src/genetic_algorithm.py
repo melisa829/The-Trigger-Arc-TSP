@@ -13,14 +13,6 @@ def is_valid_route(graph: Graph, route: list[int]) -> bool:
     if len(route) != graph.num_nodes:
         return False
 
-    arcs_by_id = {
-        arc.id: arc
-        for arc in graph.arcs
-    }
-
-    if any(arc_id not in arcs_by_id for arc_id in route):
-        return False
-
     if len(set(route)) != len(route):
         return False
 
@@ -28,7 +20,11 @@ def is_valid_route(graph: Graph, route: list[int]) -> bool:
     visited_nodes = {graph.depot}
 
     for index, arc_id in enumerate(route):
-        arc = arcs_by_id[arc_id]
+
+        arc = graph.arcs_by_id.get(arc_id)
+
+        if arc is None:
+            return False
 
         if arc.tail != current_node:
             return False
@@ -36,6 +32,7 @@ def is_valid_route(graph: Graph, route: list[int]) -> bool:
         current_node = arc.head
 
         if index < len(route) - 1:
+
             if current_node in visited_nodes:
                 return False
 
@@ -57,16 +54,17 @@ def generate_random_route(
     def search(
         current_node: int,
         visited_nodes: set[int],
+        used_arcs: set[int],
         route: list[int]
     ) -> list[int] | None:
 
         if len(visited_nodes) == graph.num_nodes:
 
             return_candidates = [
-                arc for arc in graph.arcs
-                if arc.tail == current_node
-                and arc.head == graph.depot
-                and arc.id not in route
+                arc
+                for arc in graph.outgoing_arcs[current_node]
+                if arc.head == graph.depot
+                and arc.id not in used_arcs
             ]
 
             random.shuffle(return_candidates)
@@ -77,10 +75,10 @@ def generate_random_route(
             return None
 
         candidates = [
-            arc for arc in graph.arcs
-            if arc.tail == current_node
-            and arc.head not in visited_nodes
-            and arc.id not in route
+            arc
+            for arc in graph.outgoing_arcs[current_node]
+            if arc.head not in visited_nodes
+            and arc.id not in used_arcs
         ]
 
         random.shuffle(candidates)
@@ -90,6 +88,7 @@ def generate_random_route(
             result = search(
                 arc.head,
                 visited_nodes | {arc.head},
+                used_arcs | {arc.id},
                 route + [arc.id]
             )
 
@@ -101,6 +100,7 @@ def generate_random_route(
     return search(
         graph.depot,
         {graph.depot},
+        set(),
         []
     )
 
@@ -228,17 +228,13 @@ def crossover(
 
     route_prefix = parent1[:cut_point]
 
-    arcs_by_id = {
-        arc.id: arc
-        for arc in graph.arcs
-    }
-
     current_node = graph.depot
     visited_nodes = {graph.depot}
     used_arcs = set()
 
     for arc_id in route_prefix:
-        arc = arcs_by_id[arc_id]
+
+        arc = graph.arcs_by_id[arc_id]
 
         current_node = arc.head
         visited_nodes.add(current_node)
@@ -259,9 +255,9 @@ def crossover(
         if len(visited) == graph.num_nodes:
 
             return_candidates = [
-                arc for arc in graph.arcs
-                if arc.tail == node
-                and arc.head == graph.depot
+                arc
+                for arc in graph.outgoing_arcs[node]
+                if arc.head == graph.depot
                 and arc.id not in used
             ]
 
@@ -281,9 +277,9 @@ def crossover(
             return None
 
         candidates = [
-            arc for arc in graph.arcs
-            if arc.tail == node
-            and arc.head not in visited
+            arc
+            for arc in graph.outgoing_arcs[node]
+            if arc.head not in visited
             and arc.id not in used
         ]
 
@@ -354,17 +350,13 @@ def mutate(
 
     route_prefix = route[:cut_point]
 
-    arcs_by_id = {
-        arc.id: arc
-        for arc in graph.arcs
-    }
-
     current_node = graph.depot
     visited_nodes = {graph.depot}
     used_arcs = set()
 
     for arc_id in route_prefix:
-        arc = arcs_by_id[arc_id]
+
+        arc = graph.arcs_by_id[arc_id]
 
         current_node = arc.head
         visited_nodes.add(current_node)
@@ -380,9 +372,9 @@ def mutate(
         if len(visited) == graph.num_nodes:
 
             return_candidates = [
-                arc for arc in graph.arcs
-                if arc.tail == node
-                and arc.head == graph.depot
+                arc
+                for arc in graph.outgoing_arcs[node]
+                if arc.head == graph.depot
                 and arc.id not in used
             ]
 
@@ -396,9 +388,9 @@ def mutate(
             return None
 
         candidates = [
-            arc for arc in graph.arcs
-            if arc.tail == node
-            and arc.head not in visited
+            arc
+            for arc in graph.outgoing_arcs[node]
+            if arc.head not in visited
             and arc.id not in used
         ]
 
@@ -484,31 +476,34 @@ def genetic_algorithm(
         population_size
     )
 
-    # Find the best initial solution.
-    best_route = min(
-        population,
-        key=lambda route: evaluate_route_cost(graph, route)
-    ).copy()
+    # Calculate each individual's cost only once.
+    population_costs = [
+        evaluate_route_cost(graph, route)
+        for route in population
+    ]
 
-    best_cost = evaluate_route_cost(
-        graph,
-        best_route
+    # Find the best initial solution.
+    best_index = min(
+        range(len(population)),
+        key=population_costs.__getitem__
     )
+
+    best_route = population[best_index].copy()
+    best_cost = population_costs[best_index]
 
     # Execute the generations.
     for _ in range(generations):
 
-        # Calculate fitness for every individual.
+        # Calculate fitness using the already calculated costs.
         fitness_scores = [
-            calculate_fitness(graph, route)
-            for route in population
+            1 / (1 + cost)
+            for cost in population_costs
         ]
 
-        # Sort individuals by fitness, highest first.
+        # Sort individuals by cost, lowest first.
         ranked_population = sorted(
-            zip(population, fitness_scores),
-            key=lambda item: item[1],
-            reverse=True
+            zip(population, population_costs),
+            key=lambda item: item[1]
         )
 
         # Preserve the best individuals (elitism).
@@ -553,19 +548,27 @@ def genetic_algorithm(
 
         population = new_population
 
+        # Calculate costs once for the new population.
+        population_costs = [
+            evaluate_route_cost(graph, route)
+            for route in population
+        ]
+
         # Update the best solution found so far.
-        generation_best = min(
-            population,
-            key=lambda route: evaluate_route_cost(graph, route)
+        generation_best_index = min(
+            range(len(population)),
+            key=population_costs.__getitem__
         )
 
-        generation_best_cost = evaluate_route_cost(
-            graph,
-            generation_best
-        )
+        generation_best_cost = population_costs[
+            generation_best_index
+        ]
 
         if generation_best_cost < best_cost:
-            best_route = generation_best.copy()
+            best_route = population[
+                generation_best_index
+            ].copy()
+
             best_cost = generation_best_cost
 
     return best_route, best_cost
