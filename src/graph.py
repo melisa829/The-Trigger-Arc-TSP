@@ -1,5 +1,5 @@
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(slots=True)
@@ -18,9 +18,6 @@ class Arc:
 class TriggerRelation:
     """
     Represents a trigger-target relationship between two arcs.
-
-    The endpoint fields are optional to preserve compatibility
-    with the simplified instance format.
     """
 
     id: int
@@ -45,32 +42,50 @@ class Graph:
     relations: list[TriggerRelation]
     depot: int = 0
 
+    arcs_by_id: dict[int, Arc] = field(
+        init=False, repr=False
+    )
+
+    outgoing_arcs: list[list[Arc]] = field(
+        init=False, repr=False
+    )
+
+    relation_heads: dict[int, int] = field(
+        init=False, repr=False
+    )
+
+    relation_tails: dict[int, int] = field(
+        init=False, repr=False
+    )
+
+    relation_next: list[int] = field(
+        init=False, repr=False
+    )
+
     def __post_init__(self):
 
-        # Check the number of nodes.
         if self.num_nodes <= 0:
             raise ValueError(
                 "The graph must have at least one node."
             )
 
-        # Check that the depot is a valid node.
         if not 0 <= self.depot < self.num_nodes:
             raise ValueError(
                 "The depot is not a valid node."
             )
 
-        # Build the arc lookup dictionary and check unique IDs
-        # in one pass, avoiding an additional temporary list.
-        arcs_by_id = {}
+        # Build arc lookup and adjacency structures.
+        self.arcs_by_id = {}
+        self.outgoing_arcs = [
+            [] for _ in range(self.num_nodes)
+        ]
 
         for arc in self.arcs:
 
-            if arc.id in arcs_by_id:
+            if arc.id in self.arcs_by_id:
                 raise ValueError(
                     "Arc IDs must be unique."
                 )
-
-            arcs_by_id[arc.id] = arc
 
             if not 0 <= arc.tail < self.num_nodes:
                 raise ValueError(
@@ -87,11 +102,17 @@ class Graph:
                     f"Invalid cost in arc {arc.id}."
                 )
 
-        # Check relation IDs and validate relationships
-        # in one pass, without building a temporary ID list.
+            self.arcs_by_id[arc.id] = arc
+            self.outgoing_arcs[arc.tail].append(arc)
+
+        # Initialize compact trigger-relation indexes.
         relation_ids = set()
 
-        for relation in self.relations:
+        self.relation_heads = {}
+        self.relation_tails = {}
+        self.relation_next = [-1] * len(self.relations)
+
+        for index, relation in enumerate(self.relations):
 
             if relation.id in relation_ids:
                 raise ValueError(
@@ -100,13 +121,13 @@ class Graph:
 
             relation_ids.add(relation.id)
 
-            if relation.trigger_arc_id not in arcs_by_id:
+            if relation.trigger_arc_id not in self.arcs_by_id:
                 raise ValueError(
                     f"Trigger arc {relation.trigger_arc_id} "
                     f"does not exist."
                 )
 
-            if relation.target_arc_id not in arcs_by_id:
+            if relation.target_arc_id not in self.arcs_by_id:
                 raise ValueError(
                     f"Target arc {relation.target_arc_id} "
                     f"does not exist."
@@ -133,15 +154,14 @@ class Graph:
                         f"in relation {relation.id}."
                     )
 
-                trigger_arc = arcs_by_id[
+                trigger_arc = self.arcs_by_id[
                     relation.trigger_arc_id
                 ]
 
-                target_arc = arcs_by_id[
+                target_arc = self.arcs_by_id[
                     relation.target_arc_id
                 ]
 
-                # Verify trigger arc endpoints.
                 if (
                     relation.trigger_from != trigger_arc.tail
                     or relation.trigger_to != trigger_arc.head
@@ -152,7 +172,6 @@ class Graph:
                         f"in relation {relation.id}."
                     )
 
-                # Verify target arc endpoints.
                 if (
                     relation.target_from != target_arc.tail
                     or relation.target_to != target_arc.head
@@ -162,3 +181,14 @@ class Graph:
                         f"arc {relation.target_arc_id} "
                         f"in relation {relation.id}."
                     )
+
+            # Append the relation while preserving its original order.
+            trigger_id = relation.trigger_arc_id
+
+            if trigger_id not in self.relation_heads:
+                self.relation_heads[trigger_id] = index
+            else:
+                previous_tail = self.relation_tails[trigger_id]
+                self.relation_next[previous_tail] = index
+
+            self.relation_tails[trigger_id] = index
