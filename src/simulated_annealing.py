@@ -22,7 +22,9 @@ def generate_neighbor(
     """
 
     if not is_valid_route(graph, route):
-        raise ValueError("Cannot generate a neighbor from an invalid route.")
+        raise ValueError(
+            "Cannot generate a neighbor from an invalid route."
+        )
 
     if graph.num_nodes == 1:
         return route.copy()
@@ -34,17 +36,12 @@ def generate_neighbor(
 
     route_prefix = route[:cut_point]
 
-    arcs_by_id = {
-        arc.id: arc
-        for arc in graph.arcs
-    }
-
     current_node = graph.depot
     visited_nodes = {graph.depot}
     used_arcs = set()
 
     for arc_id in route_prefix:
-        arc = arcs_by_id[arc_id]
+        arc = graph.arcs_by_id[arc_id]
 
         current_node = arc.head
         visited_nodes.add(current_node)
@@ -60,9 +57,9 @@ def generate_neighbor(
         if len(visited) == graph.num_nodes:
 
             return_candidates = [
-                arc for arc in graph.arcs
-                if arc.tail == node
-                and arc.head == graph.depot
+                arc
+                for arc in graph.outgoing_arcs[node]
+                if arc.head == graph.depot
                 and arc.id not in used
             ]
 
@@ -76,9 +73,9 @@ def generate_neighbor(
             return None
 
         candidates = [
-            arc for arc in graph.arcs
-            if arc.tail == node
-            and arc.head not in visited
+            arc
+            for arc in graph.outgoing_arcs[node]
+            if arc.head not in visited
             and arc.id not in used
         ]
 
@@ -124,7 +121,9 @@ def acceptance_probability(
     """
 
     if temperature <= 0:
-        raise ValueError("Temperature must be greater than zero.")
+        raise ValueError(
+            "Temperature must be greater than zero."
+        )
 
     if neighbor_cost < current_cost:
         return 1.0
