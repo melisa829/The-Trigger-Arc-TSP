@@ -1,6 +1,7 @@
+
 # The Trigger Arc TSP
 
-A Python implementation of the **Trigger Arc Traveling Salesperson Problem (Trigger Arc TSP)** using three different algorithmic approaches: Greedy with Backtracking, Genetic Algorithm, and Simulated Annealing.
+A Python implementation of the **Trigger Arc Traveling Salesperson Problem (Trigger Arc TSP)** using three algorithmic approaches: Greedy with Backtracking, Genetic Algorithm, and Simulated Annealing.
 
 ## 1. Project Overview
 
@@ -20,12 +21,12 @@ A trigger relation connects a trigger arc to a target arc.
 When a trigger arc is traversed, it may change the cost of its associated target arc. The following rules apply:
 
 - A trigger affects a target arc only if the target has not yet been traversed.
-- If multiple triggers affect the same target, the most recently traversed trigger determines its updated cost.
+- If multiple triggers affect the same target, the most recently traversed applicable trigger determines its updated cost.
 - Once a target arc has been traversed, its cost cannot be changed retroactively.
 
 ## 2. Implemented Algorithms
 
-The project includes three algorithmic approaches:
+The project includes three algorithmic approaches.
 
 ### 2.1 Greedy with Backtracking
 
@@ -58,37 +59,39 @@ The algorithm explores neighboring routes and uses a temperature-dependent accep
 
 ```text
 The-Trigger-Arc-TSP/
-│
-├── instances/
-│   ├── test_instance.txt
-│   ├── test_instance_5.txt
-│   └── test_instance_6.txt
-│
-├── src/
-│   ├── __init__.py
-│   ├── graph.py
-│   ├── parser.py
-│   ├── cost_evaluator.py
-│   ├── greedy.py
-│   ├── genetic_algorithm.py
-│   ├── simulated_annealing.py
-│   ├── visualization.py
-│   └── main.py
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_graph.py
-│   ├── test_parser.py
-│   ├── test_cost_evaluator.py
-│   ├── test_greedy.py
-│   ├── test_genetic_algorithm.py
-│   ├── test_simulated_annealing.py
-│   └── test_visualization.py
-│
-├── .gitignore
-├── README.md
-└── requirements.txt
+|
+|-- instances/
+|   |-- test_instance.txt
+|   |-- test_instance_5.txt
+|   |-- test_instance_6.txt
+|
+|-- src/
+|   |-- __init__.py
+|   |-- graph.py
+|   |-- parser.py
+|   |-- cost_evaluator.py
+|   |-- greedy.py
+|   |-- genetic_algorithm.py
+|   |-- simulated_annealing.py
+|   |-- visualization.py
+|   |-- main.py
+|
+|-- tests/
+|   |-- __init__.py
+|   |-- test_graph.py
+|   |-- test_parser.py
+|   |-- test_cost_evaluator.py
+|   |-- test_greedy.py
+|   |-- test_genetic_algorithm.py
+|   |-- test_simulated_annealing.py
+|   |-- test_visualization.py
+|
+|-- .gitignore
+|-- README.md
+|-- requirements.txt
 ```
+
+Official MESS 2024 benchmark instances are stored locally under `instances/mess2024_benchmarks/` and are excluded from the Git repository.
 
 ## 4. Requirements
 
@@ -182,7 +185,7 @@ The program reports:
 - Execution time.
 - Recalculated route cost for verification.
 - Comparative results when all algorithms are executed.
-- All algorithms that achieve the lowest cost.
+- All algorithms that achieve the lowest cost in the comparison.
 
 ## 7. Input File Format
 
@@ -213,38 +216,29 @@ Where:
 
 ### Trigger Relations
 
-Each trigger relation is represented by:
+The parser supports three trigger relation formats.
+
+**3-field simplified legacy format**
 
 ```text
 trigger_arc_id target_arc_id new_cost
 ```
 
-Where:
-
-- `trigger_arc_id` identifies the trigger arc.
-- `target_arc_id` identifies the affected target arc.
-- `new_cost` represents the updated cost assigned to the target arc.
-
-### Example Input
+**7-field transitional format**
 
 ```text
-4 12 3
-1 0 1 10
-2 0 2 15
-3 0 3 20
-4 1 0 10
-5 1 2 9
-6 1 3 12
-7 2 0 15
-8 2 1 9
-9 2 3 8
-10 3 0 20
-11 3 1 12
-12 3 2 8
-1 5 5
-2 9 4
-5 10 6
+relation_id trigger_from trigger_to target_arc_id target_from target_to new_cost
 ```
+
+In this format, the parser identifies the trigger arc using its endpoints. The endpoints must identify exactly one arc.
+
+**8-field official MESS 2024 format**
+
+```text
+relation_id trigger_arc_id trigger_from trigger_to target_arc_id target_from target_to new_cost
+```
+
+This format explicitly specifies the relation ID, trigger arc ID, trigger endpoints, target arc ID, target endpoints, and updated cost.
 
 Nodes are numbered from `0` to `N-1`, and node `0` is the depot.
 
@@ -269,15 +263,15 @@ The test suite covers:
 - Graph and route visualization.
 - Parallel arc preservation and visualization.
 
-The current implementation passes **75 automated unit tests**.
+The project currently contains **82 automated unit tests**, which have passed in the development test runs.
 
 ## 9. Experimental Results
 
-The implementation has been tested using three synthetic instances of different sizes.
+The implementation was evaluated using three synthetic instances and five official MESS 2024 benchmark instances.
 
-### 9.1 Optimal Costs
+### 9.1 Synthetic Instances – Optimal Cost Verification
 
-For these small instances, exhaustive enumeration of possible node orders was used to independently verify the optimal costs.
+For the three small synthetic instances, exhaustive enumeration of possible node orders was used to independently verify the optimal costs.
 
 | Instance | Nodes | Arcs | Trigger Relations | Optimal Cost |
 |---|---:|---:|---:|---:|
@@ -285,9 +279,7 @@ For these small instances, exhaustive enumeration of possible node orders was us
 | Test 2 | 5 | 20 | 4 | 46 |
 | Test 3 | 6 | 30 | 6 | 49 |
 
-### 9.2 Algorithm Comparison
-
-The three implemented algorithms achieved the following costs:
+### 9.2 Synthetic Instances – Algorithm Comparison
 
 | Instance | Greedy | Genetic Algorithm | Simulated Annealing |
 |---|---:|---:|---:|
@@ -295,23 +287,50 @@ The three implemented algorithms achieved the following costs:
 | Test 2 | 46 | 46 | 46 |
 | Test 3 | 54 | 49 | 49 |
 
-The results demonstrate that different algorithmic approaches may produce different solution qualities.
+For the third synthetic instance, Genetic Algorithm and Simulated Annealing achieved the verified optimal cost, while Greedy with Backtracking produced a higher-cost solution.
 
-In particular, Greedy with Backtracking did not find the optimal solution for the third instance, while both metaheuristic approaches achieved the optimal cost.
+### 9.3 Official MESS 2024 Benchmark Results
 
-Genetic Algorithm and Simulated Annealing may produce different valid routes with the same total cost.
+The following official benchmark instances were tested:
 
-These results are based on synthetic test instances and do not represent official benchmark results.
+| Instance | Nodes | Arcs | Trigger Relations | Greedy | Genetic Algorithm | Simulated Annealing |
+|---|---:|---:|---:|---:|---:|---:|
+| grf1 | 20 | 300 | 5,651 | 112.96 | 122.12 | 124.45 |
+| grf2 | 20 | 300 | 5,708 | 61.62 | 70.96 | 74.68 |
+| grf3 | 20 | 300 | 55,306 | 111.92 | 106.90 | 121.78 |
+| grf4 | 20 | 300 | 58,208 | 55.62 | Not tested | Not tested |
+| grf5 | 20 | 200 | 1,880 | 124.81 | 128.44 | 130.77 |
 
-## 10. Limitations
+All reported algorithm executions produced valid routes, and their calculated costs matched the independently verified route costs.
+
+The benchmark results show that solution quality depends on the instance and the algorithm used. Greedy achieved the lowest cost on four of the five tested instances, while Genetic Algorithm achieved the lowest cost on grf3.
+
+These algorithms are heuristic approaches; the benchmark results do not establish global optimality.
+
+The Genetic Algorithm and Simulated Annealing are stochastic, so their results may vary between executions.
+
+## 10. Performance and Implementation Optimizations
+
+Several implementation optimizations were introduced to improve efficiency:
+
+- Graph indexes are precomputed to provide efficient access to arcs and outgoing edges.
+- Trigger relations are indexed by trigger arc to avoid repeatedly scanning all relations.
+- Route cost evaluation uses precomputed graph structures.
+- The parser reads input files line by line instead of loading all text lines into memory.
+- Genetic Algorithm reuses evaluated population costs to avoid unnecessary repeated calculations.
+- Simulated Annealing uses graph indexes when generating neighboring routes.
+
+These optimizations are intended to reduce unnecessary computation and memory overhead, especially when processing larger instances.
+
+## 11. Limitations
 
 - Greedy with Backtracking does not guarantee a globally optimal solution.
 - Genetic Algorithm and Simulated Annealing are stochastic metaheuristics and do not guarantee an optimal solution.
 - Search procedures involving backtracking may require exponential time in the worst case.
 - Genetic Algorithm and Simulated Annealing may produce different results across executions because of their randomized operations.
-- Experimental results on small synthetic instances do not establish performance on larger benchmark instances.
+- The official benchmark evaluation covers a representative subset of instances, not the complete MESS 2024 benchmark collection.
 
-## 11. Technologies
+## 12. Technologies
 
 The project uses the following technologies and libraries:
 
@@ -320,6 +339,6 @@ The project uses the following technologies and libraries:
 - **Matplotlib** – Graph and route visualization.
 - **unittest** – Automated unit testing.
 
-## 12. License
+## 13. License
 
 This project was developed for academic purposes.
