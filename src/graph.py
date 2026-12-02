@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 
-@dataclass
+@dataclass(slots=True)
 class Arc:
     """
     Represents a directed arc in the graph.
@@ -14,7 +14,7 @@ class Arc:
     cost: float
 
 
-@dataclass
+@dataclass(slots=True)
 class TriggerRelation:
     """
     Represents a trigger-target relationship between two arcs.
@@ -59,22 +59,18 @@ class Graph:
                 "The depot is not a valid node."
             )
 
-        # Check that arc IDs are unique.
-        arc_ids = [arc.id for arc in self.arcs]
+        # Build the arc lookup dictionary and check unique IDs
+        # in one pass, avoiding an additional temporary list.
+        arcs_by_id = {}
 
-        if len(arc_ids) != len(set(arc_ids)):
-            raise ValueError(
-                "Arc IDs must be unique."
-            )
-
-        # Create an arc lookup dictionary.
-        arcs_by_id = {
-            arc.id: arc
-            for arc in self.arcs
-        }
-
-        # Validate all arcs.
         for arc in self.arcs:
+
+            if arc.id in arcs_by_id:
+                raise ValueError(
+                    "Arc IDs must be unique."
+                )
+
+            arcs_by_id[arc.id] = arc
 
             if not 0 <= arc.tail < self.num_nodes:
                 raise ValueError(
@@ -91,19 +87,18 @@ class Graph:
                     f"Invalid cost in arc {arc.id}."
                 )
 
-        # Check that relation IDs are unique.
-        relation_ids = [
-            relation.id
-            for relation in self.relations
-        ]
+        # Check relation IDs and validate relationships
+        # in one pass, without building a temporary ID list.
+        relation_ids = set()
 
-        if len(relation_ids) != len(set(relation_ids)):
-            raise ValueError(
-                "Relation IDs must be unique."
-            )
-
-        # Validate trigger-target relationships.
         for relation in self.relations:
+
+            if relation.id in relation_ids:
+                raise ValueError(
+                    "Relation IDs must be unique."
+                )
+
+            relation_ids.add(relation.id)
 
             if relation.trigger_arc_id not in arcs_by_id:
                 raise ValueError(
@@ -123,12 +118,12 @@ class Graph:
                 )
 
             # Check whether endpoint information is complete.
-            endpoints = [
+            endpoints = (
                 relation.trigger_from,
                 relation.trigger_to,
                 relation.target_from,
                 relation.target_to
-            ]
+            )
 
             if any(value is not None for value in endpoints):
 
